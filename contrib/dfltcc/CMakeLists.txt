@@ -47,8 +47,8 @@ if(ZLIB_WITH_DFLTCC AND HAS_S390X_SUPPORT)
                 dfltcc.c
                 dfltcc_hooks.h
                 dfltcc_common.h
-                hooks.h)
-        target_compile_definitions(zlib PUBLIC ${definitions})
+                dfltcc.h)
+        target_compile_definitions(zlib PRIVATE ${definitions})
     endif(ZLIB_BUILD_SHARED)
     if(ZLIB_BUILD_STATIC)
         target_sources(zlibstatic
@@ -56,8 +56,8 @@ if(ZLIB_WITH_DFLTCC AND HAS_S390X_SUPPORT)
                 dfltcc.c
                 dfltcc_hooks.h
                 dfltcc_common.h
-                hooks.h)
-        target_compile_definitions(zlibstatic PUBLIC ${definitions})
+                dfltcc.h)
+        target_compile_definitions(zlibstatic PRIVATE ${definitions})
     endif(ZLIB_BUILD_STATIC)
 
 endif(ZLIB_WITH_DFLTCC AND HAS_S390X_SUPPORT)

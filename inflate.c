@@ -87,7 +87,15 @@
 #ifdef HAVE_S390X_DFLTCC
 #  include "contrib/dfltcc/dfltcc_hooks.h"
 #else
-#  include "contrib/dfltcc/hooks.h"
+#  define INFLATE_GET_DICTIONARY_HOOK(strm, dict, dict_len) do {} while (0)
+#  define INFLATE_MARK_HOOK(strm) do {} while (0)
+#  define INFLATE_NEED_CHECKSUM(strm) 1
+#  define INFLATE_NEED_UPDATEWINDOW(strm) 1
+#  define INFLATE_PRIME_HOOK(strm, bits, value) do {} while (0)
+#  define INFLATE_RESET_KEEP_HOOK(strm) do {} while (0)
+#  define INFLATE_SET_DICTIONARY_HOOK(strm, dict, dict_len) do {} while (0)
+#  define INFLATE_SYNC_POINT_HOOK(strm) do {} while (0)
+#  define INFLATE_TYPEDO_HOOK(strm, flush) do {} while (0)
 #endif
 
 local int inflateStateCheck(z_streamp strm) {
@@ -135,7 +143,7 @@ int ZEXPORT inflateReset(z_streamp strm) {
     state = (struct inflate_state FAR *)strm->state;
     if (state->wbits != state->reqbits) {
         if (state->window != Z_NULL) {
-            ZFREE(strm, state->window);
+            ZFREE_WINDOW(strm, state->window);
             state->window = Z_NULL;
         }
         state->wbits = state->reqbits;
@@ -219,7 +227,7 @@ int ZEXPORT inflateInit2_(z_streamp strm, int windowBits,
     state->mode = HEAD;     /* to pass state test in inflateReset2() */
     ret = inflateReset2(strm, windowBits);
     if (ret != Z_OK) {
-        ZFREE_STATE(strm, state);
+        ZFREE(strm, state);
         strm->state = Z_NULL;
     }
     return ret;
@@ -1187,7 +1195,7 @@ int ZEXPORT inflateEnd(z_streamp strm) {
         return Z_STREAM_ERROR;
     state = (struct inflate_state FAR *)strm->state;
     if (state->window != Z_NULL) ZFREE_WINDOW(strm, state->window);
-    ZFREE_STATE(strm, strm->state);
+    ZFREE(strm, strm->state);
     strm->state = Z_NULL;
     Tracev((stderr, "inflate: end\n"));
     return Z_OK;
@@ -1342,7 +1350,7 @@ int ZEXPORT inflateSync(z_streamp strm) {
     if (state->wbits == 0) {
         /* we never got to see a header for the window size -- set to max */
         if (state->window != Z_NULL) {
-            ZFREE(strm, state->window);
+            ZFREE_WINDOW(strm, state->window);
             state->window = Z_NULL;
         }
         state->wbits = 15;
@@ -1385,7 +1393,10 @@ int ZEXPORT inflateCopy(z_streamp dest, z_streamp source) {
     /* allocate space */
     copy = (struct inflate_state FAR *)
            ZALLOC_STATE(source, 1, sizeof(struct inflate_state));
-    if (copy == Z_NULL) return Z_MEM_ERROR;
+    if (copy == Z_NULL) {
+        dest->state = Z_NULL;
+        return Z_MEM_ERROR;
+    }
     zmemzero(copy, sizeof(struct inflate_state));
     window = Z_NULL;
     if (state->window != Z_NULL) {
@@ -1393,7 +1404,8 @@ int ZEXPORT inflateCopy(z_streamp dest, z_streamp source) {
                  ZALLOC_WINDOW(source, 1U << state->wbits,
                                sizeof(unsigned char));
         if (window == Z_NULL) {
-            ZFREE_STATE(source, copy);
+            ZFREE(source, copy);
+            dest->state = Z_NULL;
             return Z_MEM_ERROR;
         }
     }

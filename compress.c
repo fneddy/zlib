@@ -5,15 +5,12 @@
 
 /* @(#) $Id$ */
 
-#define ZLIB_INTERNAL
-#include "zlib.h"
 #ifdef HAVE_S390X_DFLTCC
-#  include "contrib/dfltcc/dfltcc_hooks.h"
+#  include "contrib/dfltcc/dfltcc.h"
 #else
-#  include "contrib/dfltcc/hooks.h"
+#  define ZLIB_INTERNAL
+#  include "zlib.h"
 #endif
-
-#define ZLIB_WRAPLEN 6 /* zlib format overhead */
 
 /* ===========================================================================
      Compresses the source buffer into the destination buffer. The level
@@ -96,17 +93,15 @@ int ZEXPORT compress(Bytef *dest, uLongf *destLen, const Bytef *source,
    this function needs to be updated.
  */
 z_size_t ZEXPORT compressBound_z(z_size_t sourceLen) {
+#ifdef HAVE_S390X_DFLTCC
+    return dfltcc_bound(sourceLen, 6);
+#else
     z_size_t bound = sourceLen + (sourceLen >> 12) + (sourceLen >> 14) +
                      (sourceLen >> 25) + 13;
     return bound < sourceLen ? (z_size_t)-1 : bound;
+#endif
 }
 uLong ZEXPORT compressBound(uLong sourceLen) {
-    uLong complen = DEFLATE_BOUND_COMPLEN(sourceLen);
-
-    if (complen > 0)
-        /* Architecture-specific code provided an upper bound. */
-        return complen + ZLIB_WRAPLEN;
-
-    return sourceLen + (sourceLen >> 12) + (sourceLen >> 14) +
-           (sourceLen >> 25) + 13;
+    z_size_t bound = compressBound_z(sourceLen);
+    return (uLong)bound != bound ? (uLong)-1 : (uLong)bound;
 }

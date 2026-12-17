@@ -803,6 +803,18 @@ void ZLIB_INTERNAL dfltcc_reset(z_streamp strm, uInt size)
     dfltcc_state->param.ribm = env_dfltcc_ribm;
 }
 
+/* A dynamic block needs 3 header bits, 5 + 5 + 4 count bits, up to
+   19 three-bit code lengths and 286 + 30 seven-bit lengths, then up to
+   15 end-of-block bits. Each input byte costs at most 16 bits. */
+z_size_t ZLIB_INTERNAL dfltcc_bound(z_size_t len, z_size_t wrap) {
+    z_size_t overhead = (3 + 5 + 5 + 4 + 19 * 3 + (286 + 30) * 7 + 15 + 7) / 8;
+
+    if (wrap > (z_size_t)-1 - overhead ||
+        len > ((z_size_t)-1 - overhead - wrap) / 2)
+        return (z_size_t)-1;
+    return len * 2 + overhead + wrap;
+}
+
 voidpf ZLIB_INTERNAL dfltcc_alloc_state(z_streamp strm, uInt items, uInt size)
 {
     return ZALLOC(strm,
