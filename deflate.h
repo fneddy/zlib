@@ -316,7 +316,6 @@ void ZLIB_INTERNAL _tr_flush_bits(deflate_state *s);
 void ZLIB_INTERNAL _tr_align(deflate_state *s);
 void ZLIB_INTERNAL _tr_stored_block(deflate_state *s, charf *buf,
                                     ulg stored_len, int last);
-void ZLIB_INTERNAL _tr_send_bits(deflate_state *s, int value, int length);
 
 #define d_code(dist) \
    ((dist) < 256 ? _dist_code[dist] : _dist_code[256+((dist)>>7)])
@@ -392,6 +391,7 @@ typedef enum {
  * from local to ZLIB_INTERNAL so that the DFLTCC code in contrib can call
  * them. */
 #ifdef HAVE_S390X_DFLTCC
+void ZLIB_INTERNAL _tr_send_bits(deflate_state *s, int value, int length);
 unsigned ZLIB_INTERNAL bi_reverse(unsigned code, int len);
 void ZLIB_INTERNAL bi_windup(deflate_state *s);
 void ZLIB_INTERNAL flush_pending(z_streamp strm);

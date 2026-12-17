@@ -294,9 +294,11 @@ local void send_bits(deflate_state *s, int value, int length) {
 }
 #endif /* ZLIB_DEBUG */
 
+#ifdef HAVE_S390X_DFLTCC
 void ZLIB_INTERNAL _tr_send_bits(deflate_state *s, int value, int length) {
     send_bits(s, value, length);
 }
+#endif
 
 /* the arguments must not have side effects */
 

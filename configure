@@ -160,7 +160,7 @@ case "$1" in
     --undefined) undefined=1; shift ;;
     --insecure) insecure=1; shift ;;
     --disable-crcvx) enable_crcvx=0; shift ;;
-    --dfltcc)enable_dfltcc=1; shift ;;
+    --dfltcc) enable_dfltcc=1; shift ;;
     --dfltcc-level-mask=*)
       CFLAGS="$CFLAGS -DDFLTCC_LEVEL_MASK=`echo $1 | sed 's/.*=//'`"
       shift ;;
@@ -991,10 +991,12 @@ EOF
 fi
 
 # enable ibm s390x dfltcc extension
+DFLTCC_HEADERS=
 HAVE_S390X_DFLTCC=0
 if test $HAVE_S390X -eq 1 && test $enable_dfltcc -eq 1; then
     HAVE_S390X_DFLTCC=1
-    echo "Enabeling s390x dfltcc extension ... Yes." | tee -a configure.log
+    DFLTCC_HEADERS='$(SRCDIR)contrib/dfltcc/dfltcc.h $(SRCDIR)contrib/dfltcc/dfltcc_hooks.h $(SRCDIR)deflate.h'
+    echo "Enabling s390x dfltcc extension ... Yes." | tee -a configure.log
     CFLAGS="$CFLAGS -DHAVE_S390X_DFLTCC"
     SFLAGS="$SFLAGS -DHAVE_S390X_DFLTCC"
     OBJC="$OBJC dfltcc.o"
@@ -1048,6 +1050,7 @@ sed < ${SRCDIR}Makefile.in "
 /^LDSHARED *=/s#=.*#=$LDSHARED#
 /^CPP *=/s#=.*#=$CPP#
 /^VGFMAFLAG *=/s#=.*#=$VGFMAFLAG#
+/^DFLTCC_HEADERS *=/s#=.*#=$DFLTCC_HEADERS#
 /^STATICLIB *=/s#=.*#=$STATICLIB#
 /^SHAREDLIB *=/s#=.*#=$SHAREDLIB#
 /^SHAREDLIBV *=/s#=.*#=$SHAREDLIBV#

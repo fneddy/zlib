@@ -68,6 +68,13 @@ static void test_compress(Byte *compr, uLong comprLen, Byte *uncompr,
     int err;
     uLong len = (uLong)strlen(hello)+1;
 
+    /* An unrepresentable bound must saturate instead of wrapping. */
+    if (compressBound((uLong)-1) != (uLong)-1 ||
+        compressBound_z((z_size_t)-1) != (z_size_t)-1) {
+        fprintf(stderr, "bad compressBound\n");
+        exit(1);
+    }
+
     err = compress(compr, &comprLen, (const Bytef*)hello, len);
     CHECK_ERR(err, "compress");
 
@@ -180,6 +187,12 @@ static void test_deflate(Byte *compr, uLong comprLen) {
 
     err = deflateInit(&c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR(err, "deflateInit");
+
+    if (deflateBound(&c_stream, (uLong)-1) != (uLong)-1 ||
+        deflateBound_z(&c_stream, (z_size_t)-1) != (z_size_t)-1) {
+        fprintf(stderr, "bad deflateBound\n");
+        exit(1);
+    }
 
     c_stream.next_in  = (z_const unsigned char *)hello;
     c_stream.next_out = compr;

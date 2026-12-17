@@ -6,23 +6,6 @@
 /**
  * DEFLATE HOOKS
  */
-#define DEFLATE_BOUND_ADJUST_COMPLEN(strm, complen, source_len) \
-    do { \
-        if (deflateStateCheck((strm)) || dfltcc_can_deflate((strm))) \
-            (complen) = DEFLATE_BOUND_COMPLEN(source_len); \
-    } while (0)
-
-#define DEFLATE_BOUND_COMPLEN(source_len) \
-    ((DFLTCC_BLOCK_HEADER_BITS + \
-      DFLTCC_HLITS_COUNT_BITS + \
-      DFLTCC_HDISTS_COUNT_BITS + \
-      DFLTCC_HCLENS_COUNT_BITS + \
-      DFLTCC_MAX_HCLENS * DFLTCC_HCLEN_BITS + \
-      (DFLTCC_MAX_HLITS + DFLTCC_MAX_HDISTS) * DFLTCC_MAX_HLIT_HDIST_BITS + \
-      (source_len) * DFLTCC_MAX_SYMBOL_BITS + \
-      DFLTCC_MAX_EOBS_BITS + \
-      DFLTCC_MAX_PADDING_BITS) >> 3)
-
 #define DEFLATE_DONE dfltcc_deflate_done
 
 #define DEFLATE_GET_DICTIONARY_HOOK(strm, dict, dict_len) \
@@ -34,8 +17,6 @@
 #define DEFLATE_HOOK dfltcc_deflate
 
 #define DEFLATE_NEED_CHECKSUM(strm) (!dfltcc_can_deflate((strm)))
-
-#define DEFLATE_NEED_CONSERVATIVE_BOUND(strm) (dfltcc_can_deflate((strm)))
 
 #define DEFLATE_PARAMS_HOOK(strm, level, strategy, hook_flush) \
     do { \
@@ -116,7 +97,6 @@
 #define ZALLOC_WINDOW dfltcc_alloc_window
 #define ZCOPY_STATE dfltcc_copy_state
 #define ZCOPY_WINDOW dfltcc_copy_window
-#define ZFREE_STATE ZFREE
 #define ZFREE_WINDOW dfltcc_free_window
 
 #endif /* DFLTCC_HOOKS_H */

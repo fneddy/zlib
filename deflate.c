@@ -53,7 +53,12 @@
 #ifdef HAVE_S390X_DFLTCC
 #  include "contrib/dfltcc/dfltcc_hooks.h"
 #else
-#  include "contrib/dfltcc/hooks.h"
+#  define DEFLATE_DONE(strm, flush) 1
+#  define DEFLATE_GET_DICTIONARY_HOOK(strm, dict, dict_len) do {} while (0)
+#  define DEFLATE_HOOK(strm, flush, bstate) 0
+#  define DEFLATE_PARAMS_HOOK(strm, level, strategy, hook_flush) do {} while (0)
+#  define DEFLATE_RESET_KEEP_HOOK(strm) do {} while (0)
+#  define DEFLATE_SET_DICTIONARY_HOOK(strm, dict, dict_len) do {} while (0)
 #endif
 
 const char deflate_copyright[] =
@@ -879,18 +884,24 @@ z_size_t ZEXPORT deflateBound_z(z_streamp strm, z_size_t sourceLen) {
        ~13% overhead plus a small constant */
     fixedlen = sourceLen + (sourceLen >> 3) + (sourceLen >> 8) +
                (sourceLen >> 9) + 4;
-    DEFLATE_BOUND_ADJUST_COMPLEN(strm, fixedlen, sourceLen);
+    if (fixedlen < sourceLen)
+        fixedlen = (z_size_t)-1;
 
     /* upper bound for stored blocks with length 127 (memLevel == 1) --
        ~4% overhead plus a small constant */
     storelen = sourceLen + (sourceLen >> 5) + (sourceLen >> 7) +
                (sourceLen >> 11) + 7;
-    DEFLATE_BOUND_ADJUST_COMPLEN(strm, storelen, sourceLen);
+    if (storelen < sourceLen)
+        storelen = (z_size_t)-1;
 
     /* if can't get parameters, return larger bound plus a wrapper */
     if (deflateStateCheck(strm)) {
+#ifdef HAVE_S390X_DFLTCC
+        return dfltcc_bound(sourceLen, 18);
+#else
         bound = fixedlen > storelen ? fixedlen : storelen;
         return bound + 18 < bound ? (z_size_t)-1 : bound + 18;
+#endif
     }
 
     /* compute wrapper length */
@@ -928,11 +939,17 @@ z_size_t ZEXPORT deflateBound_z(z_streamp strm, z_size_t sourceLen) {
         wraplen = 18;
     }
 
+#ifdef HAVE_S390X_DFLTCC
+    if (dfltcc_can_deflate(strm))
+        return dfltcc_bound(sourceLen, wraplen);
+#endif
+
     /* if not default parameters, return one of the conservative bounds */
-    if (DEFLATE_NEED_CONSERVATIVE_BOUND(strm) ||
-            s->w_bits != 15 || s->hash_bits != 8 + 7)
-        return (s->w_bits <= s->hash_bits && s->level ? fixedlen : storelen) +
-               wraplen;
+    if (s->w_bits != 15 || s->hash_bits != 8 + 7) {
+        bound = s->w_bits <= s->hash_bits && s->level ? fixedlen :
+                                                        storelen;
+        return bound + wraplen < bound ? (z_size_t)-1 : bound + wraplen;
+    }
 
     /* default settings: return tight bound for that case -- ~0.03% overhead
        plus a small constant */
@@ -1322,7 +1339,7 @@ int ZEXPORT deflateEnd(z_streamp strm) {
     TRY_FREE(strm, strm->state->prev);
     TRY_FREE_WINDOW(strm, strm->state->window);
 
-    ZFREE_STATE(strm, strm->state);
+    ZFREE(strm, strm->state);
     strm->state = Z_NULL;
 
     return status == BUSY_STATE ? Z_DATA_ERROR : Z_OK;
@@ -1352,28 +1369,34 @@ int ZEXPORT deflateCopy(z_streamp dest, z_streamp source) {
 
     ss = source->state;
 
-    zmemcpy(dest, source, sizeof(z_stream));
-
-    ds = (deflate_state *) ZALLOC_STATE(dest, 1, sizeof(deflate_state));
-    if (ds == Z_NULL) return Z_MEM_ERROR;
-    zmemzero(ds, sizeof(deflate_state));
-    dest->state = (struct internal_state FAR *) ds;
-    ZCOPY_STATE((voidpf)ds, (voidpf)ss, sizeof(deflate_state));
-    ds->strm = dest;
-
-    ds->window = (Bytef *) ZALLOC_WINDOW(dest, ds->w_size, 2*sizeof(Byte));
-    ds->prev   = (Posf *)  ZALLOC(dest, ds->w_size, sizeof(Pos));
-    ds->head   = (Posf *)  ZALLOC(dest, ds->hash_size, sizeof(Pos));
-    ds->pending_buf = (uchf *) ZALLOC(dest, ds->lit_bufsize, LIT_BUFS);
-
+    ds = (deflate_state *) ZALLOC_STATE(source, 1, sizeof(deflate_state));
+    if (ds == Z_NULL) {
+        dest->state = Z_NULL;
+        return Z_MEM_ERROR;
+    }
+    ZCOPY_STATE(ds, ss, sizeof(deflate_state));
+    ds->window = (Bytef *) ZALLOC_WINDOW(source, ds->w_size, 2*sizeof(Byte));
+    ds->prev   = (Posf *)  ZALLOC(source, ds->w_size, sizeof(Pos));
+    ds->head   = (Posf *)  ZALLOC(source, ds->hash_size, sizeof(Pos));
+    ds->pending_buf = (uchf *) ZALLOC(source, ds->lit_bufsize, LIT_BUFS);
     if (ds->window == Z_NULL || ds->prev == Z_NULL || ds->head == Z_NULL ||
         ds->pending_buf == Z_NULL) {
-        deflateEnd (dest);
+        TRY_FREE(source, ds->pending_buf);
+        TRY_FREE(source, ds->head);
+        TRY_FREE(source, ds->prev);
+        TRY_FREE_WINDOW(source, ds->window);
+        ZFREE(source, ds);
+        dest->state = Z_NULL;
         return Z_MEM_ERROR;
     }
 
+    /* copy the stream and attach the new state */
+    zmemcpy(dest, source, sizeof(z_stream));
+    dest->state = (struct internal_state FAR *) ds;
+    ds->strm = dest;
+
     /* following zmemcpy's do not work for 16-bit MSDOS */
-    zmemcpy(ds->window, ss->window, ss->high_water);
+    ZCOPY_WINDOW(ds->window, ss->window, ss->high_water);
     zmemcpy(ds->prev, ss->prev,
             (ss->slid || ss->strstart - ss->insert > ds->w_size ? ds->w_size :
                 ss->strstart - ss->insert) * sizeof(Pos));

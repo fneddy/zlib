@@ -13,7 +13,7 @@
 #ifndef ZUTIL_H
 #define ZUTIL_H
 
-#if defined(HAVE_HIDDEN) && !defined (ZLIB_INTERNAL)
+#ifdef HAVE_HIDDEN
 #  define ZLIB_INTERNAL __attribute__((visibility ("hidden")))
 #else
 #  define ZLIB_INTERNAL
@@ -253,6 +253,15 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
            (*((strm)->zalloc))((strm)->opaque, (items), (size))
 #define ZFREE(strm, addr)  (*((strm)->zfree))((strm)->opaque, (voidpf)(addr))
 #define TRY_FREE(s, p) {if (p) ZFREE(s, p);}
+
+#ifndef HAVE_S390X_DFLTCC
+#  define TRY_FREE_WINDOW TRY_FREE
+#  define ZALLOC_STATE ZALLOC
+#  define ZALLOC_WINDOW ZALLOC
+#  define ZCOPY_STATE zmemcpy
+#  define ZCOPY_WINDOW zmemcpy
+#  define ZFREE_WINDOW ZFREE
+#endif
 
 /* Reverse the bytes in a 32-bit value */
 #define ZSWAP32(q) ((((q) >> 24) & 0xff) + (((q) >> 8) & 0xff00) + \
